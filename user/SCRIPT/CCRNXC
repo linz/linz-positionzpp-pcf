@@ -17,7 +17,7 @@ package CCRNXC;
 use strict;
 
 use lib $ENV{BPE};
-use bpe_util qw(isHourly setHourly);
+use bpe_util qw(isHourly setHourly prtMess);
 
 sub run {
   my $bpe = shift;
@@ -32,6 +32,37 @@ sub run {
   if (isHourly($ssss)) {
     $bpe->putKey("$ENV{U}/PAN/CCRNXC.INP","RADIO_N",1);
     $bpe->putKey("$ENV{U}/PAN/CCRNXC.INP","RADIO_F",0);
+
+# Reference clock candidates for sessions spanning several daily clock files
+# --------------------------------------------------------------------------
+# CC1REF drops every epoch where the chosen reference clock has no record.
+# Each daily CODE clock file lists its own reference station at 30 s (all other
+# stations at 5 min). If no station is the reference in every file, the best
+# station is at 30 s on one day only and the other day loses its 30 s epochs.
+# Satellite clocks are at 30 s on every day, so use them as the candidates.
+    my ($dirRxc,$extRxc,$orb) = $bpe->getKeys('DIR_RXC','EXT_RXC','V_ORB');
+    my @clkFil = sort glob("${dirRxc}${orb}_[0-9][0-9][0-9][0-9][0-9][0-9][0-9].${extRxc}");
+    if (@clkFil > 1) {
+      my %cnt;
+      foreach my $fil (@clkFil) {
+        my %own;
+        if (open(my $fh,'<',$fil)) {
+          while (my $line = <$fh>) {
+            last if $line =~ /END OF HEADER/;
+            if ($line =~ /ANALYSIS CLK REF/) { my ($nam) = split ' ',$line; $own{$nam} = 1 }
+          }
+          close($fh);
+        }
+        $cnt{$_}++ foreach keys %own;
+      }
+      my $common = grep { $cnt{$_} == scalar(@clkFil) } keys %cnt;
+      prtMess($bpe,"CCRNXC: ".scalar(@clkFil)." daily clock files, ".
+                   "$common reference station(s) common to all files");
+      if ($common == 0) {
+        $bpe->putKey("$ENV{U}/PAN/CCRNXC.INP","REFCLOCK","ALL_SATELLITES");
+        prtMess($bpe,"CCRNXC: reference clock candidates = ALL_SATELLITES");
+      }
+    }
   }
 
 # Run program
