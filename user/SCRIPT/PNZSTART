@@ -61,6 +61,7 @@ use strict;
 use lib $ENV{BPE};
 use bpe_util qw(prtMess prtErr prtGoto);
 use LINZ::GNSS::Time qw/seconds_datetime/;
+use LINZ::BERN::SessionFile;
 
 
 sub run 
@@ -77,6 +78,21 @@ sub run
 
     my $finish=$bpe->{PARAM1} eq 'FINISH';
     my $lockfile='';
+
+    # Sessions longer than 24 hours are processed at 300 s sampling, otherwise
+    # GPSEST exceeds its parameter limit (MAXPAR) or the BPE times out. This is
+    # set here, before any jump, so that restarted runs get it too.
+    if( ! $finish )
+    {
+        my ($ssss,$yyyy,$dirses)=$bpe->getKeys('$S+0','$Y+0','DIR_SES');
+        my $sf=new LINZ::BERN::SessionFile("$dirses/$$bpe{SESSION_TABLE}");
+        my ($start,$end)=$sf->sessionStartEnd($ssss,$yyyy);
+        if( $end-$start > 24*3600 )
+        {
+            prtMess($bpe,"Session longer than 24 hours: setting sampling to 300 s");
+            $bpe->setVar("SAMPL",300);
+        }
+    }
 
     # No jump files exist - check whether restart is allowed.
     
