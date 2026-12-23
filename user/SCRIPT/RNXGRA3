@@ -18,33 +18,20 @@ package RNXGRA;
 use strict;
 
 use lib $ENV{BPE};
-use bpe_util qw(prtGoto prtMess appFile deleteFiles setGNSS setUserVar);
-use LINZ::BERN::SessionFile;
+use bpe_util qw(prtGoto prtMess appFile deleteFiles setGNSS);
 
 sub run {
   my $bpe = shift;
 
 # Get variables
 # -------------
-  my ($ssss, $yyyy,
+  my ($ssss,
       $param1, $param2, $satsys,
-      $dirRxo, $extRxo, $dirSes) =
+      $dirRxo, $extRxo) = 
   $bpe->getKeys(
-      '$S+0','$Y+0',
+      '$S+0',
       'PARAM1','PARAM2','V_SATSYS',
-      'DIR_RXO','EXT_RXO','DIR_SES');
-
-# Sessions longer than 24 hours are processed at 300 s sampling, otherwise
-# GPSEST exceeds its parameter limit (MAXPAR) or the BPE times out.
-# setUserVar applies to this step only, setVar to all later steps.
-# -----------------------------------------------------------------
-  my $sf = new LINZ::BERN::SessionFile("$dirSes/$$bpe{SESSION_TABLE}");
-  my ($start,$end) = $sf->sessionStartEnd($ssss,$yyyy);
-  if ( $end - $start > 24*3600 ) {
-    prtMess($bpe,"Session longer than 24 hours: setting sampling to 300 s");
-    setUserVar($bpe,"SAMPL",300);
-    $bpe->setVar("SAMPL",300);
-  }
+      'DIR_RXO','EXT_RXO');
 
 # Set the GNSS to be used
 # -----------------------
